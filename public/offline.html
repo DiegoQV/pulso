@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="es">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>PULSO · Sin conexión</title
+  ><style>
+    body {
+      background: #f6f8fc;
+      font: 16px system-ui;
+      color: #17243e;
+      margin: 0;
+    }
+    header {
+      background: white;
+      display: flex;
+      align-items: center;
+      padding: 18px 6%;
+      font-size: 22px;
+      font-weight: bold;
+      gap: 12px;
+    }
+    main {
+      background: white;
+      border: 1px solid #e1e7f0;
+      margin: 8vh auto;
+      border-radius: 16px;
+      max-width: 440px;
+      padding: 32px;
+    }
+    button {
+      color: white;
+      background: #205dff;
+      padding: 12px 16px;
+      font-size: 15px;
+      border-radius: 8px;
+      border: 0;
+    }
+    summary {
+      cursor: pointer;
+      color: #164abf;
+      margin: 20px 0;
+      font-weight: 600;
+    }
+    label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 8px 0;
+    }
+    select {
+      border: 1px solid #cad3e3;
+      background: white;
+      padding: 8px;
+      border-radius: 7px;
+    }
+    form {
+      margin-bottom: 20px;
+    }
+    output {
+      display: block;
+      color: #145b50;
+      font-size: 14px;
+      margin-top: 8px;
+    }
+    form button {
+      background: #183556;
+    }
+  </style>
+  <header><img src="/mark.svg" width="36" alt="" /> PULSO</header>
+  <main>
+    <small>CHACHAPOYAS · DEMO</small>
+    <h2>Sin conexión al taller</h2>
+    <p>
+      Los datos de clientes y las órdenes solo se consultan con conexión al
+      servidor. No hay sincronización automática.
+    </p>
+    <details hidden>
+      <summary>Inspección sin conexión</summary>
+      <form>
+        <p>
+          Un borrador por dispositivo. Reemplaza la inspección anterior y queda
+          disponible 24 horas, sin datos personales.
+        </p>
+        <div id="tests"></div>
+        <button>Guardar inspección</button><output></output>
+      </form>
+    </details>
+    <button onclick="location.reload()">Reintentar</button>
+  </main>
+  <script>
+    if (location.pathname === "/") {
+      document.querySelector("details").hidden = false;
+      const form = document.querySelector("form");
+      const box = document.querySelector("#tests");
+      for (const name of [
+        "Pantalla",
+        "Táctil",
+        "Cámaras",
+        "Micrófono",
+        "Altavoces",
+        "Botones",
+        "Puerto de carga",
+        "Conectividad",
+        "Batería",
+        "Biometría",
+      ]) {
+        const label = document.createElement("label"),
+          select = document.createElement("select");
+        for (const state of ["No comprobado", "Funcional", "Defectuoso"])
+          select.add(new Option(state, state));
+        label.append(name, select);
+        box.append(label);
+      }
+      form.onsubmit = (e) => {
+        e.preventDefault();
+        const output = form.querySelector("output");
+        const error = () => {
+          output.textContent = "No se pudo guardar en este dispositivo.";
+        };
+        try {
+          const open = indexedDB.open("pulso", 1);
+          open.onupgradeneeded = () =>
+            open.result.createObjectStore("inspection");
+          open.onerror = error;
+          open.onsuccess = () => {
+            const db = open.result,
+              tx = db.transaction("inspection", "readwrite");
+            tx.objectStore("inspection").put(
+              {
+                value: {
+                  damage: [],
+                  tests: Array.from(
+                    form.querySelectorAll("select"),
+                    (s) => s.value,
+                  ),
+                },
+                expires: Date.now() + 86400000,
+              },
+              "local",
+            );
+            tx.oncomplete = () => {
+              db.close();
+              output.textContent =
+                "Borrador guardado. Usa Recuperar en el paso Inspección cuando vuelvas a conectarte.";
+            };
+            tx.onabort = () => {
+              db.close();
+              error();
+            };
+          };
+        } catch {
+          error();
+        }
+      };
+    }
+  </script>
+</html>

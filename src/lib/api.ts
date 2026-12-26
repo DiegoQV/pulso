@@ -1,0 +1,32 @@
+import type { Bill, Command, Data, PublicOrder } from "@/domain/model";
+async function request<T>(path: string, body?: unknown): Promise<T> {
+  const res = await fetch("/api/" + path, {
+    cache: "no-store",
+    ...(body
+      ? {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }
+      : {}),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "Error al procesar la solicitud");
+  return data;
+}
+export const api = {
+  ownerStatus: () => request<{ configured: boolean }>("demo/owner"),
+  activate: (key: string, pin: string) =>
+    request<{ ok: true }>("demo/owner", { action: "activate", key, pin }),
+  unlock: (pin: string) =>
+    request<{ data: Data }>("demo/owner", { action: "unlock", pin }),
+  changePin: (pin: string, next: string) =>
+    request<{ ok: true }>("demo/owner", { action: "change", pin, next }),
+  bill: (id: string, version: number) =>
+    request<Bill>("demo/bill", { id, version }),
+  read: () => request<Data>("demo"),
+  save: (command: Command) =>
+    request<{ id: string; data: Data }>("demo", command),
+  track: (token: string, decision?: { approve: boolean; version: number }) =>
+    request<PublicOrder>("track", { token, decision }),
+};
