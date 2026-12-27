@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint src tests",
     "test": "playwright test",
-    "test:sql": "node tests/schema.mjs"
+    "test:sql": "node tests/schema.mjs",
+    "test:cloud": "node tests/cloud.integration.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^6.0.0",

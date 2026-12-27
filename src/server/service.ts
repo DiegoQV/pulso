@@ -18,7 +18,12 @@ export const token = () => randomBytes(32).toString("hex");
 function check(value: unknown, message: string): asserts value {
   if (!value) throw new Error(message);
 }
-function addCustomer(db: Data, entry?: Omit<Customer, "id">, id?: string) {
+function addCustomer(
+  db: Data,
+  entry?: Omit<Customer, "id">,
+  id?: string,
+  actor = owner,
+) {
   check(entry, "Falta el cliente");
   check(
     !db.customers.some(
@@ -36,7 +41,7 @@ function addCustomer(db: Data, entry?: Omit<Customer, "id">, id?: string) {
   } else db.customers.unshift(c);
   db.audit.unshift({
     title: (id ? "Cliente editado · " : "Cliente registrado · ") + entry.name,
-    actor: owner,
+    actor,
     at: new Date().toISOString(),
   });
   return c.id;
@@ -45,6 +50,7 @@ function addDevice(
   db: Data,
   customerId: string,
   entry?: Omit<Device, "id" | "customerId">,
+  actor = owner,
 ) {
   check(
     entry && db.customers.some((c) => c.id === customerId),
@@ -61,22 +67,23 @@ function addDevice(
   db.devices.unshift(d);
   db.audit.unshift({
     title: "Equipo registrado · " + d.brand + " " + d.model,
-    actor: owner,
+    actor,
     at: new Date().toISOString(),
   });
   return d.id;
 }
 export function execute(db: Data, c: Command, actor = owner) {
   const at = new Date().toISOString();
-  if (c.type === "customer") return addCustomer(db, c.customer, c.id);
-  if (c.type === "device") return addDevice(db, c.customerId, c.device);
+  if (c.type === "customer") return addCustomer(db, c.customer, c.id, actor);
+  if (c.type === "device") return addDevice(db, c.customerId, c.device, actor);
   if ("key" in c) {
     check(!db.keys.includes(c.key), "Operación ya registrada");
     db.keys.push(c.key);
   }
   if (c.type === "intake") {
-    const customerId = c.customerId || addCustomer(db, c.customer);
-    const deviceId = c.deviceId || addDevice(db, customerId, c.device);
+    const customerId =
+      c.customerId || addCustomer(db, c.customer, undefined, actor);
+    const deviceId = c.deviceId || addDevice(db, customerId, c.device, actor);
     check(
       db.devices.some((d) => d.id === deviceId && d.customerId === customerId),
       "El equipo no corresponde al cliente",

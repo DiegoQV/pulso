@@ -25,7 +25,7 @@ function transaction<T>(fn: (data: Data) => T, write = false): T {
     return result;
   });
 }
-export const repository: Repository = {
+const localRepository: Repository = {
   async read() {
     return transaction((db) => db);
   },
@@ -58,5 +58,22 @@ export const repository: Repository = {
         db.devices.find((d) => d.id === o.deviceId)!,
       );
     }, !!decision);
+  },
+};
+
+import { cloud } from "./cloud-config";
+export const repository: Repository = {
+  async read() {
+    if (cloud()) return (await import("./cloud-repository")).cloudRead();
+    return localRepository.read();
+  },
+  async write(command) {
+    if (cloud()) throw new Error("Se requiere una identidad autenticada.");
+    return localRepository.write(command);
+  },
+  async track(token, decision) {
+    if (cloud())
+      return (await import("./cloud-repository")).cloudTrack(token, decision);
+    return localRepository.track(token, decision);
   },
 };

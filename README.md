@@ -1,5 +1,7 @@
 # PULSO
 
+Para publicar en Vercel con Supabase, consulta [la guía de nube](CLOUD.md). La sección siguiente describe la demo local.
+
 Primera versión local para un taller en Chachapoyas, Perú. El panel y el portal de seguimiento funcionan sobre una misma demo persistente. **Utiliza solo datos ficticios.** El acceso operativo es local y el acceso financiero requiere el PIN del propietario. No expongas el servidor a Internet, a una red compartida ni a un túnel.
 
 ## Empezar

@@ -1,9 +1,11 @@
+import { cloud } from "./server/cloud-config";
 import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 
 // Loopback demo only. A visit to the customer portal never issues the workshop cookie.
 const session = randomBytes(32).toString("hex");
 export function proxy(req: NextRequest) {
+  if (cloud()) return NextResponse.next();
   const host = req.headers.get("host") || "";
   const blocked = () =>
     NextResponse.json(

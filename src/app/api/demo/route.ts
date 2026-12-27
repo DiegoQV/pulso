@@ -1,33 +1,52 @@
 import { repository } from "@/server/repository";
 import { commands } from "@/domain/model";
-import { local } from "@/server/local";
 import { counterView } from "@/server/counter";
+import { access } from "@/server/access";
+import { cloud } from "@/server/cloud-config";
+import { allowedCommand, forbidden } from "@/server/cloud-auth";
 export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
-  if (!local(req))
+  const user = await access(req);
+  if (user instanceof Response) return user;
+  try {
+    return Response.json(counterView(await repository.read()), {
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  } catch {
     return Response.json(
-      { error: "Demo disponible solo en localhost" },
-      { status: 403 },
+      { error: "No se pudo consultar el taller." },
+      { status: 503 },
     );
-  return Response.json(counterView(await repository.read()));
+  }
 }
 export async function POST(req: Request) {
-  if (
-    !local(req) ||
-    !req.headers.get("content-type")?.startsWith("application/json")
-  )
-    return new Response(null, { status: 403 });
+  const user = await access(req);
+  if (user instanceof Response) return user;
+  if (!req.headers.get("content-type")?.startsWith("application/json"))
+    return forbidden();
   const parsed = commands.safeParse(await req.json().catch(() => null));
   if (!parsed.success)
     return Response.json(
-      {
-        error: "Revisa los datos de " + parsed.error.issues[0].path.join(" · "),
-      },
+      { error: "Revisa los datos del formulario." },
       { status: 400 },
     );
+  const cmd = parsed.data;
+  if (
+    cloud() &&
+    !allowedCommand(
+      user.role,
+      cmd.type,
+      cmd.type === "state" ? cmd.to : undefined,
+    )
+  )
+    return forbidden();
   try {
-    const { id, data } = await repository.write(parsed.data);
-    return Response.json({ id, data: counterView(data) });
+    const result = cloud()
+      ? await (
+          await import("@/server/cloud-repository")
+        ).cloudWrite(cmd, user.name, user.role === "Propietario")
+      : await repository.write(cmd);
+    return Response.json({ id: result.id, data: counterView(result.data) });
   } catch (e) {
     return Response.json(
       {

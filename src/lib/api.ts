@@ -1,6 +1,21 @@
 import type { Bill, Command, Data, PublicOrder } from "@/domain/model";
+let refreshing: Promise<boolean> | undefined;
+async function refreshSession() {
+  if (!refreshing)
+    refreshing = fetch("/api/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "refresh" }),
+    })
+      .then((r) => r.ok)
+      .catch(() => false)
+      .finally(() => {
+        refreshing = undefined;
+      });
+  return refreshing;
+}
 async function request<T>(path: string, body?: unknown): Promise<T> {
-  const res = await fetch("/api/" + path, {
+  const options: RequestInit = {
     cache: "no-store",
     ...(body
       ? {
@@ -9,7 +24,15 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
           body: JSON.stringify(body),
         }
       : {}),
-  });
+  };
+  let res = await fetch("/api/" + path, options);
+  if (res.status === 401) {
+    if (await refreshSession()) res = await fetch("/api/" + path, options);
+    else {
+      window.location.reload();
+      throw new Error("La sesión venció.");
+    }
+  }
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || "Error al procesar la solicitud");
   return data;

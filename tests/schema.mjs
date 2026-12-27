@@ -11,6 +11,7 @@ create table storage.buckets(id text primary key,name text,public boolean);
 create table storage.objects(bucket_id text,name text);
 create role authenticated;
 create role anon;
+create role service_role bypassrls;
 grant usage on schema auth,storage to authenticated;
 alter table storage.objects enable row level security;
 grant select on storage.objects to authenticated;`);
@@ -60,6 +61,9 @@ insert into payment_items values(${id(5)},${id(11)},1,'Yape',150)`);
   await assert.rejects(() => pay(110));
   await pay(150);
   await update("Entregado");
+  await db.exec(
+    `insert into pulso_snapshots(branch_id,body) values(${id(5)},'{}'::jsonb);`,
+  );
   const count = async (name) =>
     (await db.query("select * from " + name)).rows.length;
   await db.exec("set role authenticated;set request.jwt.claim.sub=" + id(1));
@@ -78,6 +82,8 @@ insert into payment_items values(${id(5)},${id(11)},1,'Yape',150)`);
     db.exec("update repair_orders set state='Entregado'"),
   );
   await assert.rejects(() => count("tracking_tokens"));
+  await assert.rejects(() => count("pulso_snapshots"));
+  await assert.rejects(() => db.exec(`select pulso_pin_attempt(${id(1)})`));
   await db.exec("set request.jwt.claim.sub=" + id(2));
   assert.equal(await count("internal_records"), 1);
   await db.exec("reset role;set role anon");

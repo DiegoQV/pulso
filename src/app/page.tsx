@@ -1,4 +1,9 @@
 "use client";
+import {
+  SessionGate,
+  sessionAction,
+  type SessionUser,
+} from "@/components/session-gate";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import {
@@ -176,13 +181,21 @@ function Content({
       return <Empty text="Sección no encontrada" />;
   }
 }
-export default function App() {
+export default function Page() {
+  return <SessionGate>{(user) => <App user={user} />}</SessionGate>;
+}
+function App({ user }: { user?: SessionUser }) {
   const counter = useCounter();
   const reducedMotion = useReducedMotion();
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const sidebar = useRef<HTMLElement>(null);
 
-  const { reset, internal, ask } = counter;
+  const { reset, internal } = counter;
+  const canViewFinance = !user || user.role === "Propietario";
+  const ask = () => {
+    if (canViewFinance) counter.ask();
+    else warn("Solo el propietario puede consultar las finanzas.");
+  };
   const [desk, set] = useState<Data>(),
     [{ page, filter }, navigate] = useState({ page: "Inicio", filter: "" });
   const data = counter.snapshot ?? desk;
@@ -399,10 +412,19 @@ export default function App() {
           </button>
         </div>
         <button className="profile" onClick={() => show("Perfil")}>
-          <span className="portrait">AR</span>
+          <span className="portrait">
+            {user
+              ? user.name
+                  .split(" ")
+                  .slice(0, 2)
+                  .map((n) => n[0])
+                  .join("")
+                  .toUpperCase()
+              : "AR"}
+          </span>
           <span className="grow">
-            <b>Alejandro Ruiz</b>
-            <small>Propietario</small>
+            <b>{user?.name || "Alejandro Ruiz"}</b>
+            <small>{user?.role || "Propietario"}</small>
           </span>
           <ChevronsUpDown size={16} />
         </button>
@@ -446,7 +468,7 @@ export default function App() {
             <kbd>Ctrl K</kbd>
           </button>
           <div className="right">
-            <CounterSwitch counter={counter} />
+            {canViewFinance && <CounterSwitch counter={counter} />}
             <span className={"connection " + (online ? "" : "red")}>
               {online ? <i /> : <WifiOff />}
               {online ? "En línea" : "Sin conexión"}
@@ -517,10 +539,12 @@ export default function App() {
                       </h2>
                       <small>Perú · Soles (PEN) · America/Lima</small>
                       <hr />
-                      <Button onClick={counter.manage}>
-                        <ShieldCheck />
-                        Configurar PIN de propietario
-                      </Button>
+                      {canViewFinance && !user && (
+                        <Button onClick={counter.manage}>
+                          <ShieldCheck />
+                          Configurar PIN de propietario
+                        </Button>
+                      )}
                       <Button onClick={toggle}>
                         {dark ? <Sun /> : <Moon />}Usar modo{" "}
                         {dark ? "claro" : "oscuro"}
@@ -543,8 +567,9 @@ export default function App() {
                     </section>
                   </div>
                   <small>
-                    Modo demostración local. Utiliza únicamente información
-                    ficticia.
+                    {user
+                      ? "Vista privada del propietario"
+                      : "Modo demostración local. Utiliza únicamente información ficticia."}
                   </small>
                 </>
               ) : (
@@ -591,7 +616,11 @@ export default function App() {
           ) : (
             <div className="stack">
               {modal === "Perfil" ? (
-                <h3>Alejandro Ruiz · Propietario</h3>
+                <h3>
+                  {user
+                    ? user.name + " · " + user.role
+                    : "Alejandro Ruiz · Propietario"}
+                </h3>
               ) : (
                 <button className="between" onClick={() => show("")}>
                   <MapPin />
@@ -599,7 +628,17 @@ export default function App() {
                   <Check />
                 </button>
               )}
-              <p>Demo local · Datos ficticios</p>
+              <p>{user ? "Sesión de PULSO" : "Demo local · Datos ficticios"}</p>
+              {user && (
+                <Button
+                  onClick={async () => {
+                    await sessionAction("logout");
+                    window.location.reload();
+                  }}
+                >
+                  Cerrar sesión
+                </Button>
+              )}
               <Button onClick={toggle}>
                 {dark ? <Sun /> : <Moon />}Modo {dark ? "claro" : "oscuro"}
               </Button>

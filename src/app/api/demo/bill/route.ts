@@ -1,12 +1,18 @@
 import { z } from "zod";
 import { currentBill } from "@/server/counter";
-import { local } from "@/server/local";
+import { access } from "@/server/access";
+import { cloud } from "@/server/cloud-config";
+import { forbidden } from "@/server/cloud-auth";
 import { repository } from "@/server/repository";
 export async function POST(req: Request) {
+  const user = await access(req);
+  if (user instanceof Response) return user;
   if (
-    !local(req) ||
-    !req.headers.get("content-type")?.startsWith("application/json")
+    cloud() &&
+    !["Propietario", "Administrador", "Cajero"].includes(user.role)
   )
+    return forbidden();
+  if (!req.headers.get("content-type")?.startsWith("application/json"))
     return new Response(null, { status: 403 });
   const parsed = z
     .object({ id: z.string(), version: z.int() })
