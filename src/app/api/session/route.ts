@@ -11,6 +11,7 @@ import {
   identifyToken,
   refreshToken,
   setSession,
+  PermissionVerificationError,
 } from "@/server/cloud-auth";
 export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
@@ -82,11 +83,13 @@ export async function POST(req: Request) {
     const res = NextResponse.json({ user });
     setSession(res, tokens);
     return res;
-  } catch {
+  } catch (error) {
     return NextResponse.json(
       {
         error:
-          "No se pudo iniciar sesión. Revisa la configuración del servidor.",
+          error instanceof PermissionVerificationError
+            ? error.message
+            : "No se pudo conectar con Supabase. Revisa la URL y las claves del servidor.",
       },
       { status: 503 },
     );

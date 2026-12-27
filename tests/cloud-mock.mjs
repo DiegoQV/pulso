@@ -11,6 +11,11 @@ globalThis.fetch = async (input, init = {}) => {
   if (url.hostname !== "mock.supabase.co") return original(input, init);
   const path = url.pathname;
   const headers = new Headers(init.headers);
+  if (
+    (path.startsWith("/rest/") || path.startsWith("/storage/")) &&
+    (headers.get("apikey") !== "sb_secret_test" || headers.has("authorization"))
+  )
+    return json({}, 401);
   const body = typeof init.body === "string" ? JSON.parse(init.body) : null;
   if (path === "/auth/v1/token") {
     const role =

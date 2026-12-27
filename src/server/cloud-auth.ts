@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { admin, config } from "./cloud-config";
 
+export class PermissionVerificationError extends Error {}
 export type Identity = { id: string; name: string; role: string };
 const cookie = (req: Request, name: string) =>
   (req.headers.get("cookie") || "")
@@ -64,7 +65,10 @@ export async function identifyToken(access: string): Promise<Identity | null> {
       u.id +
       "&active=eq.true",
   );
-  if (!res.ok) throw new Error("No se pudieron verificar los permisos.");
+  if (!res.ok)
+    throw new PermissionVerificationError(
+      "No se pudieron verificar los permisos del taller. Revisa SUPABASE_SERVICE_ROLE_KEY y la conexión de Supabase.",
+    );
   const rows = (await res.json()) as {
     role_id: string;
     profiles: { display_name: string } | null;

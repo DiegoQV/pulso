@@ -28,7 +28,8 @@ export async function admin(path: string, init: RequestInit = {}) {
   const c = config();
   const headers = new Headers(init.headers);
   headers.set("apikey", c.service);
-  headers.set("Authorization", "Bearer " + c.service);
+  if (c.service.startsWith("sb_secret_")) headers.delete("Authorization");
+  else headers.set("Authorization", "Bearer " + c.service);
   if (init.body && !headers.has("Content-Type"))
     headers.set("Content-Type", "application/json");
   return fetch(c.url + path, { ...init, headers, cache: "no-store" });

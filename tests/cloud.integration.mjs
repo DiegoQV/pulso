@@ -20,7 +20,7 @@ const child = spawn(
       PULSO_MODE: "cloud",
       SUPABASE_URL: "https://mock.supabase.co",
       SUPABASE_ANON_KEY: "test",
-      SUPABASE_SERVICE_ROLE_KEY: "test",
+      SUPABASE_SERVICE_ROLE_KEY: "sb_secret_test",
       PULSO_BRANCH_ID: "00000000-0000-4000-8000-000000000001",
       PULSO_OWNER_PIN: "846291",
       NODE_OPTIONS:

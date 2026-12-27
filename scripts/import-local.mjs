@@ -46,7 +46,8 @@ if (
 async function call(path, init = {}) {
   const headers = new Headers(init.headers);
   headers.set("apikey", key);
-  headers.set("Authorization", "Bearer " + key);
+  if (!key.startsWith("sb_secret_"))
+    headers.set("Authorization", "Bearer " + key);
   if (init.body && !headers.has("Content-Type"))
     headers.set("Content-Type", "application/json");
   const res = await fetch(url + path, { ...init, headers });

@@ -29,7 +29,7 @@ En Project Settings → Environment Variables configura para Production:
 | --- | --- |
 | SUPABASE_URL | URL HTTPS del proyecto, por ejemplo https://proyecto.supabase.co |
 | SUPABASE_ANON_KEY | Clave anon del proyecto |
-| SUPABASE_SERVICE_ROLE_KEY | Clave service_role del servidor, confidencial |
+| SUPABASE_SERVICE_ROLE_KEY | Clave secreta sb_secret_ o service_role del servidor, confidencial |
 | PULSO_BRANCH_ID | UUID de la sede creada |
 | PULSO_OWNER_PIN | PIN privado de 6 a 12 dígitos |
 | PULSO_MODE | cloud |
