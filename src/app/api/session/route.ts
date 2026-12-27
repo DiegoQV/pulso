@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { cloud, config, sameOrigin } from "@/server/cloud-config";
+import {
+  cloud,
+  config,
+  sameOrigin,
+  ConfigurationError,
+} from "@/server/cloud-config";
 import {
   grant,
   identify,
@@ -17,11 +22,14 @@ export async function GET(req: Request) {
       { mode: "cloud", user },
       { headers: { "Cache-Control": "private, no-store" } },
     );
-  } catch {
+  } catch (error) {
     return NextResponse.json(
       {
         mode: "cloud",
-        error: "Revisa la configuración de Supabase en el servidor.",
+        error:
+          error instanceof ConfigurationError
+            ? error.message
+            : "Revisa la configuración de Supabase en el servidor.",
       },
       { status: 503 },
     );

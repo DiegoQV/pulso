@@ -1,21 +1,27 @@
 export const cloud = () =>
   process.env.PULSO_MODE === "cloud" || process.env.VERCEL === "1";
+export class ConfigurationError extends Error {}
 export function config() {
-  const url = process.env.SUPABASE_URL?.replace(/\/$/, "");
-  const anon = process.env.SUPABASE_ANON_KEY;
-  const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const branch = process.env.PULSO_BRANCH_ID;
+  const url = process.env.SUPABASE_URL?.trim().replace(/\/$/, "");
+  const anon = process.env.SUPABASE_ANON_KEY?.trim();
+  const service = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  const branch = process.env.PULSO_BRANCH_ID?.trim();
+  const issues: string[] = [];
+  if (!url || !/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url))
+    issues.push("SUPABASE_URL");
+  if (!anon) issues.push("SUPABASE_ANON_KEY");
+  if (!service) issues.push("SUPABASE_SERVICE_ROLE_KEY");
   if (
-    !url ||
-    !/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url) ||
-    !anon ||
-    !service ||
     !branch ||
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
       branch,
     )
   )
-    throw new Error("Configura Supabase y la sede de PULSO en el servidor.");
+    issues.push("PULSO_BRANCH_ID");
+  if (issues.length || !url || !anon || !service || !branch)
+    throw new ConfigurationError(
+      "Revisa estas variables en Vercel: " + issues.join(", "),
+    );
   return { url, anon, service, branch };
 }
 export async function admin(path: string, init: RequestInit = {}) {
