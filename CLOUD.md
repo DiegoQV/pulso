@@ -33,6 +33,23 @@ En Project Settings → Environment Variables configura para Production:
 | PULSO_BRANCH_ID | UUID de la sede creada |
 | PULSO_OWNER_PIN | PIN privado de 6 a 12 dígitos |
 | PULSO_MODE | cloud |
+| PULSO_INTAKE_TECH_IDS | Opcional. UUID de las cuentas de técnicos autorizados a recibir equipos, separados por comas. |
+
+## Recepción móvil y cierre diario
+
+Abre PULSO con HTTPS. Desde el celular, toca **Dictar recepción** en Inicio. En computadora, abre **Nueva reparación** y elige **Dictar recepción**. Habla por campos, por ejemplo «Equipo Redmi Note 13 negro, falla no carga, primero diagnóstico, entrega mañana a las cinco de la tarde». Si el navegador no admite el micrófono, usa la tecla de dictado del teléfono o escribe en el cuadro. Comprueba los datos, toca **Aplicar al formulario** y revisa cada paso. Solo **Crear orden** registra la recepción. El precio tentativo queda separado del presupuesto y los cobros.
+
+El reconocimiento del navegador se solicita al tocar el micrófono y se detiene al salir del panel, ocultar la pestaña o alcanzar un minuto. El navegador o teclado puede procesar el audio en servidores externos. PULSO interpreta el texto con reglas, sin guardar la transcripción completa ni el audio. Introduce información personal a mano en los campos específicos y evita claves de desbloqueo. El DNI opcional busca coincidencias exactas solo en la sede. Para añadirlo a una ficha existente, usa **Clientes → Editar cliente** con una cuenta autorizada.
+
+El propietario, el administrador y recepción ya tienen acceso. Para habilitar a un técnico, añade su UUID de Supabase Auth a `PULSO_INTAKE_TECH_IDS` en Vercel y vuelve a desplegar. La cuenta debe tener membresía activa de Técnico en la sede. Esto permite consultar coincidencias y crear una orden con cliente y equipo sin conceder permisos de caja. Sin esa variable, los técnicos conservan sus permisos originales.
+
+**Escanear IMEI** lee una foto del código de barras, no cifras impresas sin código. **Leer QR de la orden** acepta la constancia vigente de esta sede en el mismo dominio. Las fotos de lectura se procesan en el dispositivo. Solo las adjuntadas en **Evidencia** se guardan con la orden.
+
+En **Cierre diario** elige el día de Lima. Los pendientes corresponden al estado actual. Los totales privados requieren el PIN en esa pantalla. La ganancia bruta suma el valor de las primeras entregas menos sus costos directos. Los cobros se agrupan por fecha de pago. Los costos omitidos o en cero quedan pendientes hasta que el propietario los verifique en el cierre de la fecha de entrega. La verificación vuelve a bloquear la vista privada.
+
+Los campos nuevos son opcionales dentro de la instantánea actual. Esta actualización no necesita una migración de Supabase ni una clave de IA.
+
+## Publicación
 
 No uses prefijos NEXT_PUBLIC_ para estas claves. Selecciona Node.js 24 y ejecuta el despliegue desde la carpeta que contiene package.json. El comando de compilación es `npm run build`. Vuelve a desplegar después de cambiar variables. En Domains comprueba que el dominio de producción esté asociado al despliegue correcto. La protección de Vercel puede restringir URLs de despliegue individuales.
 

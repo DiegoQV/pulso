@@ -11,6 +11,7 @@ export type Props = {
   save: Save;
   filter: string;
   internal: boolean;
+  canReceive?: boolean;
 };
 export function ModuleTitle({
   icon: Icon,

@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import { admin, config } from "./cloud-config";
 
 export class PermissionVerificationError extends Error {}
-export type Identity = { id: string; name: string; role: string };
+export type Identity = {
+  id: string;
+  name: string;
+  role: string;
+  canReceive?: boolean;
+};
 const cookie = (req: Request, name: string) =>
   (req.headers.get("cookie") || "")
     .split(";")
@@ -89,6 +94,12 @@ export async function identifyToken(access: string): Promise<Identity | null> {
     id: u.id,
     name: row.profiles?.display_name || u.email || "Personal",
     role: row.role_id,
+    canReceive:
+      ["Propietario", "Administrador", "Recepcionista"].includes(row.role_id) ||
+      (row.role_id === "Técnico" &&
+        (process.env.PULSO_INTAKE_TECH_IDS ?? "")
+          .split(",")
+          .some((id) => id.trim() === u.id)),
   };
 }
 export async function identify(req: Request) {
@@ -102,6 +113,7 @@ export const forbidden = () =>
     { status: 403 },
   );
 export function allowedCommand(role: string, type: string, to?: string) {
+  if (type === "cost") return role === "Propietario";
   if (role === "Propietario" || role === "Administrador") return true;
   if (type === "payment") return role === "Cajero";
   if (

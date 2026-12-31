@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api } from "@/lib/api";
+import { needsCost } from "@/domain/daily";
 import { QRCodeSVG } from "qrcode.react";
 import {
   ArrowLeft,
@@ -27,6 +28,7 @@ import {
   approved,
   type Bill,
   active,
+  overdue,
   warranty,
   methods,
   technicians,
@@ -125,7 +127,8 @@ function Breakdown({ o, bill }: { o: Order; bill?: Bill }) {
       </p>
       {!bill && o.quote && (
         <p className="between">
-          Costo interno<b>{money(o.quote.cost)}</b>
+          Costo interno
+          <b>{needsCost(o) ? "Por verificar" : money(o.quote.cost)}</b>
         </p>
       )}
       <hr />
@@ -305,11 +308,18 @@ export function Detail({
                   internal ? c.name + " · " + c.phone : initials(c.name),
                 ],
                 ["Ingreso", date(day(start)) + " · " + time(start)],
-                ["Entrega estimada", date(o.due)],
+                [
+                  "Entrega estimada",
+                  [date(o.due), o.dueTime].filter(Boolean).join(" · "),
+                ],
                 ["Responsable", o.tech],
                 ["Ubicación", o.tray],
                 ["Prioridad", o.priority],
                 ["Falla reportada", o.fault],
+                ...(o.service ? [["Servicio solicitado", o.service]] : []),
+                ...(internal && o.estimate !== undefined
+                  ? [["Estimación inicial sin aprobar", money(o.estimate)]]
+                  : []),
                 ["Estado físico", o.physical],
                 ["Accesorios", o.accessories],
                 ...(internal ? [["Observaciones internas", o.notes]] : []),
@@ -321,9 +331,7 @@ export function Detail({
                   ) : (
                     <b
                       className={
-                        l === "Entrega estimada" && active(o) && o.due < day()
-                          ? "red"
-                          : ""
+                        l === "Entrega estimada" && overdue(o) ? "red" : ""
                       }
                     >
                       {v || "—"}
@@ -497,7 +505,9 @@ export function Detail({
               Estado · {o.physical || "Sin detalle"} {o.damage.join(", ")} ·
               Accesorios · {o.accessories || "Ninguno"}
             </p>
-            <p>Entrega estimada · {date(o.due)}</p>
+            <p>
+              Entrega estimada · {date(o.due)} {o.dueTime}
+            </p>
             <small>
               El cliente confirma la inspección y autoriza el diagnóstico. Se
               solicitará aprobación antes de reparar.

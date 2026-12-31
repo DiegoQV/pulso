@@ -23,17 +23,24 @@ globalThis.fetch = async (input, init = {}) => {
         ? "owner"
         : body?.email === "staff@test.invalid"
           ? "staff"
-          : "";
+          : body?.email === "tech@test.invalid"
+            ? "tech"
+            : body?.email === "limited@test.invalid"
+              ? "limited"
+              : "";
     return role && body.password === "test-password"
       ? json({ access_token: role, refresh_token: role, expires_in: 3600 })
       : json({}, 400);
   }
   if (path === "/auth/v1/user") {
     const role = headers.get("Authorization")?.split(" ")[1];
-    return ["owner", "staff"].includes(role)
+    return ["owner", "staff", "tech", "limited"].includes(role)
       ? json({
           id:
-            role === "owner" ? branch : "00000000-0000-4000-8000-000000000002",
+            role === "owner"
+              ? branch
+              : "00000000-0000-4000-8000-00000000000" +
+                (role === "staff" ? "2" : role === "tech" ? "3" : "4"),
         })
       : json({}, 401);
   }
@@ -41,7 +48,11 @@ globalThis.fetch = async (input, init = {}) => {
     const owner = url.searchParams.get("user_id") === "eq." + branch;
     return json([
       {
-        role_id: owner ? "Propietario" : "Recepcionista",
+        role_id: owner
+          ? "Propietario"
+          : url.searchParams.get("user_id")?.endsWith("2")
+            ? "Recepcionista"
+            : "Técnico",
         profiles: { display_name: owner ? "Propietario" : "Personal" },
       },
     ]);

@@ -23,6 +23,7 @@ const child = spawn(
       SUPABASE_SERVICE_ROLE_KEY: "sb_secret_test",
       PULSO_BRANCH_ID: "00000000-0000-4000-8000-000000000001",
       PULSO_OWNER_PIN: "846291",
+      PULSO_INTAKE_TECH_IDS: "00000000-0000-4000-8000-000000000003",
       NODE_OPTIONS:
         "--import=" + pathToFileURL(resolve("tests/cloud-mock.mjs")).href,
     },
@@ -74,6 +75,8 @@ try {
   assert.equal((await req("/api/demo")).status, 401);
   const owner = await login("owner@test.invalid");
   const staff = await login("staff@test.invalid");
+  const tech = await login("tech@test.invalid");
+  const limited = await login("limited@test.invalid");
   const data = await (await req("/api/demo", undefined, staff)).json();
   assert.deepEqual(data.orders, []);
   assert.equal(
@@ -93,7 +96,12 @@ try {
   );
   const customer = {
     type: "customer",
-    customer: { name: "Cliente prueba", phone: "987654321", email: "" },
+    customer: {
+      name: "Cliente prueba",
+      phone: "987654321",
+      email: "",
+      dni: "01234567",
+    },
   };
   assert.equal(
     (await req("/api/demo", customer, staff, "https://evil.invalid")).status,
@@ -107,6 +115,20 @@ try {
   const savedCustomer = (
     await (await req("/api/demo", undefined, staff)).json()
   ).customers[0];
+  assert.equal(savedCustomer.dni, undefined);
+  assert.equal(
+    (await req("/api/demo/customer", { dni: "01234567" }, limited)).status,
+    403,
+  );
+  assert.equal(
+    (
+      await req("/api/demo/customer", { dni: "01234567" }, tech).then((r) =>
+        r.json(),
+      )
+    ).id,
+    savedCustomer.id,
+  );
+  assert.equal((await req("/api/demo", customer, tech)).status, 403);
   const deviceRes = await req(
     "/api/demo",
     {
@@ -119,6 +141,7 @@ try {
   assert.equal(deviceRes.status, 200);
   const device = (await deviceRes.json()).data.devices[0];
   const intake = {
+    estimate: 145,
     fault: "Pantalla",
     physical: "",
     notes: "",
@@ -145,6 +168,29 @@ try {
   );
   assert.equal(created.status, 200);
   const order = (await created.json()).data.orders[0];
+  assert.equal(order.estimate, undefined);
+  const voice = {
+    type: "intake",
+    intake,
+    customerId: savedCustomer.id,
+    deviceId: "",
+    device: { brand: "Samsung", model: "A54", serial: "", color: "" },
+    key: randomUUID(),
+  };
+  assert.equal((await req("/api/demo", voice, limited)).status, 403);
+  assert.equal((await req("/api/demo", voice, tech)).status, 200);
+  const cost = {
+    type: "cost",
+    id: order.id,
+    version: 0,
+    pin: "846291",
+    cost: 14,
+  };
+  assert.equal((await req("/api/demo", cost, tech)).status, 403);
+  assert.equal(
+    (await req("/api/demo", { ...cost, pin: "000000" }, owner)).status,
+    403,
+  );
   assert.equal(
     (
       await req(
@@ -194,7 +240,9 @@ try {
   const unlocked = await (
     await req("/api/demo/owner", { action: "unlock", pin: "846291" }, owner)
   ).json();
-  assert.equal(unlocked.data.orders[0].quote.cost, 10);
+  const original = unlocked.data.orders.find((o) => o.id === order.id);
+  assert.equal(original.quote.cost, 10);
+  assert.equal(original.estimate, 145);
   const tracked = await req("/api/track", {
     token: order.token,
     decision: { approve: true, version: 2 },

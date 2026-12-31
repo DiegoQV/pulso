@@ -5,6 +5,7 @@ import "@fontsource-variable/geist-mono/index.css";
 import "./style.css";
 import "./signal.css";
 import "./modules.css";
+import "./reception.css";
 export const metadata = {
   manifest: "/manifest.webmanifest",
   title: "PULSO · Gestión de taller",

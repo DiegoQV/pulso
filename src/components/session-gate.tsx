@@ -1,7 +1,12 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button, Field, Logo } from "./ui";
-export type SessionUser = { id: string; name: string; role: string };
+export type SessionUser = {
+  id: string;
+  name: string;
+  role: string;
+  canReceive: boolean;
+};
 export async function sessionAction(action: string, data: object = {}) {
   const res = await fetch("/api/session", {
     method: "POST",

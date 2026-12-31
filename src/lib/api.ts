@@ -48,6 +48,8 @@ export const api = {
   bill: (id: string, version: number) =>
     request<Bill>("demo/bill", { id, version }),
   read: () => request<Data>("demo"),
+  findDni: (dni: string) =>
+    request<{ id: string | null }>("demo/customer", { dni }),
   save: (command: Command) =>
     request<{ id: string; data: Data }>("demo", command),
   track: (token: string, decision?: { approve: boolean; version: number }) =>

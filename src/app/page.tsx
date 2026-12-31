@@ -15,6 +15,7 @@ import {
   Wallet,
   ShieldCheck,
   History,
+  ChartNoAxesCombined,
   Settings,
   PanelLeft,
   Search,
@@ -33,7 +34,7 @@ import {
   Menu,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import { day, active, type Data, type Command } from "@/domain/model";
+import { overdue, active, type Data, type Command } from "@/domain/model";
 import {
   ModuleTitle,
   Logo,
@@ -47,6 +48,7 @@ import { Dashboard, Feed, Cash } from "@/features/dashboard";
 import { Directory, Orders, matches } from "@/features/lists";
 import { Detail } from "@/features/detail";
 import { Intake } from "@/features/intake";
+import { DailyReport } from "@/features/daily";
 import { CounterSwitch, CoveredCash, useCounter } from "@/features/counter";
 const groups = [
   {
@@ -63,6 +65,7 @@ const groups = [
     items: [
       ["Inventario", Package],
       ["Caja", Wallet],
+      ["Cierre diario", ChartNoAxesCombined],
     ],
   },
   {
@@ -106,7 +109,13 @@ function Content({
     case "Garantías":
       return <Orders {...props} guarantees={page === "Garantías"} />;
     case "Nueva reparación":
+      if (!props.canReceive)
+        return (
+          <Empty text="Tu cuenta no tiene permiso para recibir equipos." />
+        );
       return <Intake {...props} />;
+    case "Cierre diario":
+      return <DailyReport {...props} />;
     case "Clientes":
     case "Equipos":
       return <Directory {...props} phone={page === "Equipos"} />;
@@ -192,6 +201,7 @@ function App({ user }: { user?: SessionUser }) {
 
   const { reset, internal } = counter;
   const canViewFinance = !user || user.role === "Propietario";
+  const canReceive = !user || user.canReceive;
   const ask = () => {
     if (canViewFinance) counter.ask();
     else warn("Solo el propietario puede consultar las finanzas.");
@@ -325,7 +335,7 @@ function App({ user }: { user?: SessionUser }) {
       ? "Reparaciones"
       : page;
   const list = data?.orders.filter((o) => active(o)) || [];
-  const alerts = list.filter((o) => o.due < day());
+  const alerts = list.filter((o) => overdue(o));
   const results =
     modal === "Buscar" && data
       ? [
@@ -454,7 +464,7 @@ function App({ user }: { user?: SessionUser }) {
             <Menu />
           </button>
           <span className="context">{activePage}</span>
-          <span className="demo">Demo</span>
+          {!user && <span className="demo">Demo</span>}
           <button
             className="search"
             aria-label="Buscar"
@@ -491,18 +501,20 @@ function App({ user }: { user?: SessionUser }) {
               <Bell />
               {alerts.length > 0 && <i />}
             </button>
-            <Button
-              kind="primary"
-              aria-label="Nueva reparación"
-              title="Alt + N"
-              onClick={() => {
-                if (page === "Nueva reparación") window.scrollTo(0, 0);
-                else go("Nueva reparación");
-              }}
-            >
-              <Plus />
-              <span>Nueva reparación</span>
-            </Button>
+            {canReceive && (
+              <Button
+                kind="primary"
+                aria-label="Nueva reparación"
+                title="Alt + N"
+                onClick={() => {
+                  if (page === "Nueva reparación") window.scrollTo(0, 0);
+                  else go("Nueva reparación");
+                }}
+              >
+                <Plus />
+                <span>Nueva reparación</span>
+              </Button>
+            )}
           </div>
         </header>
         <main className="main">
@@ -573,7 +585,18 @@ function App({ user }: { user?: SessionUser }) {
                   </small>
                 </>
               ) : (
-                <Content {...{ page, filter, data, go, save, internal, ask }} />
+                <Content
+                  {...{
+                    page,
+                    filter,
+                    data,
+                    go,
+                    save,
+                    internal,
+                    ask,
+                    canReceive,
+                  }}
+                />
               )}
             </motion.div>
           )}

@@ -75,7 +75,9 @@ export default function Portal() {
             </span>
             <h1>{o.device}</h1>
             <Badge state={o.state} />
-            <small>Entrega estimada · {date(o.due)}</small>
+            <small>
+              Entrega estimada · {date(o.due)} {o.dueTime}
+            </small>
           </section>
           {q && (
             <section className="card inset stack">

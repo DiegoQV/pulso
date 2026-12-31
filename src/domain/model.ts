@@ -57,7 +57,9 @@ export const technicians = [
 const field = z.string().trim().max(500);
 const required = field.min(1, "Completa los campos obligatorios");
 const amount = z.number().min(0).max(999999).multipleOf(0.01);
+export const documentNumber = z.string().regex(/^\d{8}$/);
 export const customer = z.object({
+  dni: documentNumber.optional(),
   name: required.max(80),
   phone: z
     .string()
@@ -72,6 +74,9 @@ export const device = z.object({
   color: field.max(40),
 });
 export const intake = z.object({
+  service: field.optional(),
+  estimate: amount.optional(),
+  dueTime: z.iso.time({ precision: -1 }).optional(),
   fault: required,
   physical: field,
   notes: field,
@@ -106,6 +111,12 @@ export const quote = z.object({
 const edit = { id: required, version: z.int().nonnegative() };
 const tender = z.object({ method: z.enum(methods), amount: amount.positive() });
 export const commands = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("cost"),
+    ...edit,
+    cost: amount,
+    pin: z.string().regex(/^[0-9]{6,12}$/),
+  }),
   z.object({ type: z.literal("customer"), customer, id: field.optional() }),
   z.object({ type: z.literal("device"), customerId: required, device }),
   z.object({
@@ -155,6 +166,7 @@ export type EventItem = {
   state?: State;
 };
 export type Order = z.infer<typeof intake> & {
+  costPending?: boolean;
   id: string;
   deviceId: string;
   state: State;
@@ -194,6 +206,10 @@ export const money = (v: number, dec = 2) =>
   });
 export const day = (dt: string | number = Date.now()) =>
   new Date(+new Date(dt) - 5 * 3600000).toISOString().slice(0, 10);
+export const dueAt = (o: Order) =>
+  Date.parse(o.due + "T" + (o.dueTime ?? "23:59") + ":59.999-05:00");
+export const overdue = (o: Order, now = Date.now()) =>
+  active(o) && dueAt(o) < now;
 export const offset = (n: number, date = day()) =>
   new Date(Date.parse(date) + 86400000 * n).toISOString().slice(0, 10);
 export const date = (d: string) =>
@@ -224,6 +240,7 @@ export function publicOrder(o: Order, d: Device) {
     device: d.brand + " " + d.model,
     state: o.state,
     due: o.due,
+    dueTime: o.dueTime,
     version: o.version,
     timeline: o.events
       .filter((e) => e.state)

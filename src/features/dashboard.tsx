@@ -12,6 +12,7 @@ import {
 } from "recharts";
 import {
   Wallet,
+  Mic,
   PackagePlus,
   Wrench,
   PackageCheck,
@@ -39,12 +40,15 @@ import {
   money,
   balance,
   active,
+  overdue,
   approved,
   total,
   states,
   type Data,
   type Order,
 } from "@/domain/model";
+import { PhotoScan } from "./scan";
+import { revenue } from "@/domain/daily";
 import {
   Avatar,
   ModuleTitle,
@@ -143,7 +147,7 @@ export function payments(data: Data) {
     .flatMap((o) => o.payments.map((p) => ({ ...p, o })))
     .sort((a, b) => b.at.localeCompare(a.at));
 }
-export function Dashboard({ data, go, internal }: Props) {
+export function Dashboard({ data, go, internal, canReceive }: Props) {
   const [period, setPeriod] = useState(7);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -181,10 +185,22 @@ export function Dashboard({ data, go, internal }: Props) {
   const firstLabel = internal ? "Este periodo" : "Recibidos";
   const secondLabel = internal ? "Anterior" : "Entregados";
   const rows = os.filter(priority).sort((a, b) => a.due.localeCompare(b.due));
-  const late = os.filter((o) => active(o) && o.due < today);
+  const late = os.filter((o) => overdue(o, now));
   return (
     <>
       <SignalHeader today={today} />
+      <div className="mobile-reception">
+        {canReceive && (
+          <button
+            className="quick-voice"
+            onClick={() => go("Nueva reparación", "voz")}
+          >
+            <Mic />
+            Dictar recepción
+          </button>
+        )}
+        <PhotoScan orders={os} onRead={(id) => go(id)} />
+      </div>
       <div className="metrics">
         {[
           internal ? "Ingresos de hoy" : "Recibidos hoy",
@@ -593,7 +609,7 @@ export function Dashboard({ data, go, internal }: Props) {
                       <span
                         className={
                           "row due " +
-                          (o.due < today
+                          (overdue(o, now)
                             ? "red"
                             : o.due === today
                               ? "amber"
@@ -602,7 +618,7 @@ export function Dashboard({ data, go, internal }: Props) {
                         title={date(o.due)}
                       >
                         <Clock3 size={14} />
-                        {o.due < today
+                        {overdue(o, now)
                           ? "Atrasada"
                           : o.due === today
                             ? "Hoy"
@@ -627,11 +643,7 @@ export function Dashboard({ data, go, internal }: Props) {
               <ChartNoAxesCombined />
               Rendimiento operativo
             </h2>
-            {internal ? (
-              <More label="Ver caja" action={() => go("Caja")} />
-            ) : (
-              <More label="Ver órdenes" action={() => go("Reparaciones")} />
-            )}
+            <More label="Cierre diario" action={() => go("Cierre diario")} />
           </div>
           <p>
             Órdenes entregadas{" "}
@@ -684,6 +696,7 @@ export function Cash({ data, filter, go }: Props) {
   const [d, setD] = useState(filter);
   const ps = payments(data).filter((p) => !d || day(p.at) === d);
   const os = data.orders;
+  const summary = revenue(os, d);
   return (
     <>
       <div className="between title">
@@ -698,30 +711,39 @@ export function Cash({ data, filter, go }: Props) {
       <section className="card inset">
         <h2 className="row">
           <ChartNoAxesCombined />
-          Resumen acumulado
+          {d ? "Cierre del " + date(d) : "Resumen acumulado"}
         </h2>
         <dl className="cash-summary">
           <div>
-            <dt>Presupuestos emitidos</dt>
-            <dd>{money(os.reduce((s, o) => s + total(o), 0))}</dd>
+            <dt>Valor de entregas</dt>
+            <dd>{money(summary.value)}</dd>
           </div>
           <div>
-            <dt>Por cobrar</dt>
-            <dd className="amber">
-              {money(os.filter(approved).reduce((s, o) => s + balance(o), 0))}
-            </dd>
+            <dt>Costos registrados</dt>
+            <dd>{money(summary.cost)}</dd>
           </div>
           <div>
             <dt>Ganancia bruta en entregas</dt>
             <dd className="green">
-              {money(
-                os
-                  .filter((o) => o.delivered)
-                  .reduce((s, o) => s + total(o) - (o.quote?.cost || 0), 0),
-              )}
+              {summary.pending
+                ? "Por verificar"
+                : money(summary.value - summary.cost)}
             </dd>
           </div>
         </dl>
+        {summary.pending > 0 && (
+          <small className="amber">
+            Falta verificar costos de {summary.pending} entregas. El margen
+            queda pendiente.
+          </small>
+        )}
+        {!d && (
+          <p>
+            Presupuestos emitidos ·{" "}
+            {money(os.reduce((s, o) => s + total(o), 0))} · Por cobrar ·{" "}
+            {money(os.filter(approved).reduce((s, o) => s + balance(o), 0))}
+          </p>
+        )}
       </section>
       <section className="card inset">
         <div className="between">

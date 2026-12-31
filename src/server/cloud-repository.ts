@@ -105,6 +105,13 @@ export async function cloudWrite(
     command = { ...command, quote: { ...command.quote, cost: 0 } };
   }
   const id = execute(snapshot.body, command, actor);
+  if (
+    !owner &&
+    command.type === "state" &&
+    command.to === "Pendiente de aprobación"
+  ) {
+    snapshot.body.orders.find((o) => o.id === id)!.costPending = true;
+  }
   await commit(snapshot);
   return { id, data: await view(snapshot.body) };
 }

@@ -4,6 +4,8 @@ import { counterView } from "@/server/counter";
 import { access } from "@/server/access";
 import { cloud } from "@/server/cloud-config";
 import { allowedCommand, forbidden } from "@/server/cloud-auth";
+import { cloudPin } from "@/server/cloud-pin";
+import { verifyOwner } from "@/server/owner";
 export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const user = await access(req);
@@ -33,6 +35,7 @@ export async function POST(req: Request) {
   const cmd = parsed.data;
   if (
     cloud() &&
+    !(cmd.type === "intake" && user.canReceive) &&
     !allowedCommand(
       user.role,
       cmd.type,
@@ -41,6 +44,20 @@ export async function POST(req: Request) {
   )
     return forbidden();
   try {
+    if (cmd.type === "cost") {
+      if (user.role !== "Propietario") return forbidden();
+      if (cloud()) {
+        const error = await cloudPin(user.id, cmd.pin);
+        if (error) return error;
+      } else {
+        const result = verifyOwner({ action: "unlock", pin: cmd.pin });
+        if ("error" in result)
+          return Response.json(
+            { error: result.error },
+            { status: result.status },
+          );
+      }
+    }
     const result = cloud()
       ? await (
           await import("@/server/cloud-repository")

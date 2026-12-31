@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import {
   ChevronRight,
@@ -31,6 +31,10 @@ import {
   Modal,
 } from "@/components/ui";
 import { draft } from "@/lib/draft";
+import { api } from "@/lib/api";
+import { type Draft, validImei } from "@/domain/dictation";
+import { VoiceEntry } from "./voice";
+import { PhotoScan } from "./scan";
 type Person = Omit<Customer, "id">;
 type Phone = Omit<Device, "id" | "customerId">;
 export function CustomerFields({
@@ -79,21 +83,37 @@ export function DeviceFields({
   set: (v: Phone) => void;
 }) {
   return (
-    <div className="grid2">
-      {(["brand", "model", "serial", "color"] as const).map((k, i) => (
-        <Field
-          key={k}
-          label={["Marca *", "Modelo *", "IMEI o serie", "Color"][i]}
-        >
-          <input
-            required={i < 2}
-            maxLength={40}
-            value={value[k]}
-            onChange={(e) => set({ ...value, [k]: e.target.value })}
-          />
-        </Field>
-      ))}
-    </div>
+    <>
+      <div className="grid2">
+        {(["brand", "model", "serial", "color"] as const).map((k, i) => (
+          <Field
+            key={k}
+            label={["Marca *", "Modelo *", "IMEI o serie", "Color"][i]}
+          >
+            <input
+              required={i < 2}
+              maxLength={40}
+              value={value[k]}
+              onChange={(e) => set({ ...value, [k]: e.target.value })}
+            />
+          </Field>
+        ))}
+      </div>
+      <div className="scan-guide">
+        <PhotoScan
+          onRead={(serial) => set({ ...value, serial })}
+          disabled={!!value.serial}
+        />
+        <small>
+          {value.serial
+            ? "Borra el campo IMEI o serie para volver a escanear."
+            : "Usa el código de barras de la etiqueta. La imagen se procesa en este dispositivo."}
+        </small>
+        {/^\d{15}$/.test(value.serial) && !validImei(value.serial) && (
+          <small className="amber">Revisa los dígitos si es un IMEI.</small>
+        )}
+      </div>
+    </>
   );
 }
 const blank = { name: "", phone: "", email: "" },
@@ -175,13 +195,105 @@ export function Register({
             <DeviceFields value={dev} set={setDev} />
           </>
         ) : (
-          <CustomerFields value={person} set={set} />
+          <>
+            <CustomerFields value={person} set={set} />
+            <DniField value={person} set={set} />
+          </>
         )}
         <Button kind="primary" type="submit">
           Guardar
         </Button>
       </form>
     </Modal>
+  );
+}
+function DniField({ value, set }: { value: Person; set: (p: Person) => void }) {
+  return (
+    <Field label="DNI (opcional)">
+      <input
+        autoComplete="off"
+        inputMode="numeric"
+        maxLength={8}
+        pattern="[0-9]{8}"
+        placeholder="8 dígitos"
+        value={value.dni ?? ""}
+        onChange={(e) =>
+          set({ ...value, dni: e.target.value.replace(/\D/g, "") || undefined })
+        }
+      />
+    </Field>
+  );
+}
+
+function CustomerMatch({
+  value,
+  data,
+  select,
+}: {
+  value: Person;
+  data: Data;
+  select: (id: string) => void;
+}) {
+  const [lookup, found] = useState<{ dni: string; id?: string | null }>();
+  const dni = value.dni;
+  useEffect(() => {
+    if (!dni || dni.length !== 8) return;
+    let current = true;
+    const timer = setTimeout(() => {
+      api
+        .findDni(dni)
+        .then(({ id }) => {
+          if (current) found({ dni, id });
+        })
+        .catch(() => {
+          if (current) found({ dni });
+        });
+    }, 300);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [dni]);
+  const phone = value.phone.replace(/\D/g, "").replace(/^51(?=9\d{8}$)/, "");
+  const byPhone =
+    phone &&
+    data.customers.find(
+      (c) => c.phone.replace(/\D/g, "").replace(/^51(?=9\d{8}$)/, "") === phone,
+    );
+  const byDni =
+    lookup &&
+    lookup.dni === dni &&
+    data.customers.find((c) => c.id === lookup.id);
+  if (byPhone && byDni && byPhone.id !== byDni.id)
+    return (
+      <small className="amber" role="alert">
+        El DNI y el teléfono corresponden a clientes distintos. Verifica los
+        datos.
+      </small>
+    );
+  const c = byDni || byPhone;
+  if (c)
+    return (
+      <div className="notice between wrap" role="status">
+        <div>
+          <b>{c.name}</b>
+          <small>
+            Coincide el {byDni ? "DNI" : "teléfono"} · •••• {c.phone.slice(-4)}
+          </small>
+        </div>
+        <Button onClick={() => select(c.id)}>Usar cliente existente</Button>
+      </div>
+    );
+  return (
+    <small role="status">
+      {dni?.length !== 8
+        ? "Busca solo entre clientes de esta sede."
+        : lookup?.dni !== dni
+          ? "Buscando en el taller…"
+          : lookup.id === null
+            ? "DNI nuevo en el taller. Completa el nombre y teléfono."
+            : "No se pudo verificar el DNI. Revisa la conexión."}
+    </small>
   );
 }
 async function photo(file: File) {
@@ -208,15 +320,15 @@ type Fields = Pick<
   | "priority"
   | "tray"
   | "tests"
-  | "accepted"
->;
+> & { accepted: boolean; service: string; estimate: string; dueTime: string };
 export function Intake({ data, save, go, filter }: Props) {
   const [step, jump] = useState(0),
+    [openVoice, startVoice] = useState(filter === "voz"),
     [cid, choose] = useState(
       data.customers.find((c) => c.id === filter)?.id || "",
     ),
     [did, pick] = useState("");
-  const [person, set] = useState(blank),
+  const [person, set] = useState<Person>(blank),
     [dev, setDev] = useState(empty),
     [damage, mark] = useState<string[]>([]),
     [photos, upload] = useState<Order["photos"]>([]);
@@ -234,23 +346,71 @@ export function Intake({ data, save, go, filter }: Props) {
       tray: "",
       physical: "",
       accessories: "",
+      service: "",
+      estimate: "",
+      dueTime: "",
+      accepted: false,
     },
   });
   const phones = data.devices.filter((d) => d.customerId === cid),
     client = data.customers.find((c) => c.id === cid) || person,
     phone = phones.find((d) => d.id === did) || dev;
-  function change(n: number) {
+  function apply(v: Draft) {
+    if (!cid)
+      set((prev) => ({
+        ...prev,
+        name: v.name ?? prev.name,
+        phone: v.phone ?? prev.phone,
+        dni: v.dni ?? prev.dni,
+      }));
+    if (!did)
+      setDev((prev) => ({
+        ...prev,
+        brand: v.brand ?? prev.brand,
+        model: v.model ?? prev.model,
+        serial: v.serial ?? prev.serial,
+        color: v.color ?? prev.color,
+      }));
+    for (const k of [
+      "fault",
+      "physical",
+      "accessories",
+      "service",
+      "estimate",
+      "due",
+      "priority",
+    ] as const)
+      if (v[k] !== undefined) setValue(k, v[k]);
+    if (v.due) setValue("dueTime", v.dueTime ?? "");
     warn("");
+  }
+  function change(n: number) {
+    startVoice(false);
+    warn("");
+    if (n < step) setValue("accepted", false);
     jump(n);
+    window.scrollTo(0, 0);
   }
   async function advance() {
     if (step === 0 && !customer.safeParse(client).success)
       return warn("Revisa nombre, teléfono y correo.");
     if (step === 1 && !device.safeParse(phone).success)
       return warn("Indica la marca y modelo del equipo.");
+    if (
+      step === 1 &&
+      !did &&
+      dev.serial &&
+      data.devices.some(
+        (d) => d.serial.toLowerCase() === dev.serial.toLowerCase(),
+      )
+    )
+      return warn(
+        "Esa serie o IMEI ya está registrada. Comprueba el cliente y selecciona el equipo existente.",
+      );
     if (step === 2 && !getValues("fault").trim())
       return warn("Describe la falla reportada.");
     if (step < 4) return change(step + 1);
+    const values = getValues();
     const result = commands.safeParse({
       type: "intake",
       key,
@@ -258,7 +418,13 @@ export function Intake({ data, save, go, filter }: Props) {
       deviceId: did,
       customer: cid ? undefined : person,
       device: did ? undefined : dev,
-      intake: { ...getValues(), damage, photos },
+      intake: {
+        ...values,
+        dueTime: values.dueTime || undefined,
+        estimate: values.estimate === "" ? undefined : Number(values.estimate),
+        damage,
+        photos,
+      },
     });
     if (!result.success)
       return warn("Revisa los campos y confirma las condiciones de recepción.");
@@ -301,6 +467,14 @@ export function Intake({ data, save, go, filter }: Props) {
           ))}
         </div>
         <div className="stack">
+          {step === 0 && (
+            <VoiceEntry
+              initial={openVoice}
+              apply={apply}
+              selectedCustomer={!!cid}
+              selectedDevice={!!did}
+            />
+          )}
           <h2>
             {
               [
@@ -322,7 +496,20 @@ export function Intake({ data, save, go, filter }: Props) {
                   pick("");
                 }}
               />
-              {!cid && <CustomerFields value={person} set={set} />}
+              {!cid && (
+                <>
+                  <DniField value={person} set={set} />
+                  <CustomerMatch
+                    value={person}
+                    data={data}
+                    select={(id) => {
+                      choose(id);
+                      pick("");
+                    }}
+                  />
+                  <CustomerFields value={person} set={set} />
+                </>
+              )}
             </>
           )}
           {step === 1 && (
@@ -339,7 +526,19 @@ export function Intake({ data, save, go, filter }: Props) {
                   </select>
                 </Field>
               )}
-              {!did && <DeviceFields value={dev} set={setDev} />}
+              {!did && (
+                <>
+                  <DeviceFields value={dev} set={setDev} />
+                  {dev.serial &&
+                    phones
+                      .filter((d) => d.serial === dev.serial)
+                      .map((d) => (
+                        <Button key={d.id} onClick={() => pick(d.id)}>
+                          Usar equipo registrado · {d.model}
+                        </Button>
+                      ))}
+                </>
+              )}
             </>
           )}
           {step === 2 && (
@@ -501,12 +700,50 @@ export function Intake({ data, save, go, filter }: Props) {
                   {client.name} · {phone.brand} {phone.model}
                 </b>
                 <p>{getValues("fault")}</p>
+                <small>
+                  Teléfono · {client.phone}{" "}
+                  {phone.serial &&
+                    " · Serie / IMEI •••• " + phone.serial.slice(-4)}
+                </small>
+                <small>
+                  {[
+                    phone.color,
+                    getValues("physical"),
+                    getValues("accessories"),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </small>
                 <span className="row">
                   <Camera />
                   {photos.length} fotos ·{" "}
                   {damage.join(", ") || "Sin daños marcados"}
                 </span>
               </div>
+              <div className="grid2">
+                <Field label="Servicio solicitado">
+                  <input
+                    maxLength={500}
+                    placeholder="Diagnóstico previo"
+                    {...register("service")}
+                  />
+                </Field>
+                <Field label="Precio tentativo (S/)">
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="0.01"
+                    min="0"
+                    max="999999"
+                    placeholder="Por definir"
+                    {...register("estimate")}
+                  />
+                </Field>
+              </div>
+              <small>
+                El precio es una referencia privada. Se solicitará aprobación al
+                emitir el presupuesto.
+              </small>
               <div className="grid2">
                 <Field label="Responsable">
                   <select {...register("tech")}>
@@ -529,6 +766,9 @@ export function Intake({ data, save, go, filter }: Props) {
                     <option>Alta</option>
                     <option>Urgente</option>
                   </select>
+                </Field>
+                <Field label="Hora de entrega (opcional)">
+                  <input type="time" {...register("dueTime")} />
                 </Field>
                 <Field label="Ubicación en taller">
                   <input {...register("tray")} />

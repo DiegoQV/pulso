@@ -11,7 +11,12 @@ import {
 // No historical credentials, payments, payment events or cost fields on the shared terminal.
 export function counterView(data: Data): Data {
   return {
-    customers: data.customers,
+    customers: data.customers.map(({ id, name, phone, email }) => ({
+      id,
+      name,
+      phone,
+      email,
+    })),
     devices: data.devices,
     stock: data.stock,
     audit: [],
@@ -27,6 +32,8 @@ export function counterView(data: Data): Data {
       accessories: o.accessories,
       priority: o.priority,
       due: o.due,
+      dueTime: o.dueTime,
+      service: o.service,
       damage: o.damage,
       tests: o.tests,
       tray: o.tray,

@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { needsCost } from "@/domain/daily";
 import {
   type Command,
   type Data,
@@ -25,6 +26,10 @@ function addCustomer(
   actor = owner,
 ) {
   check(entry, "Falta el cliente");
+  check(
+    !entry.dni || !db.customers.some((c) => c.id !== id && c.dni === entry.dni),
+    "Este DNI ya está registrado. Busca al cliente por DNI.",
+  );
   check(
     !db.customers.some(
       (c) =>
@@ -146,6 +151,14 @@ export function execute(db: Data, c: Command, actor = owner) {
       );
     o.state = c.to;
     o.events.unshift({ at, actor, title: c.to, state: c.to, note: c.note });
+  } else if (c.type === "cost") {
+    check(
+      o.delivered && o.quote && needsCost(o),
+      "No hay costos pendientes en esta orden.",
+    );
+    o.quote.cost = c.cost;
+    o.costPending = false;
+    db.audit.unshift({ at, actor, title: "Costo verificado · " + o.id });
   } else if (c.type === "payment") {
     check(approved(o) && active(o), "La orden no admite pagos");
     const amount = c.items.reduce((s, i) => s + Math.round(i.amount * 100), 0);
@@ -176,6 +189,7 @@ export function execute(db: Data, c: Command, actor = owner) {
       c.due >= day(o.events.at(-1)!.at),
       "La entrega es anterior al ingreso",
     );
+    if (c.due !== o.due) delete o.dueTime;
     Object.assign(o, {
       due: c.due,
       priority: c.priority,

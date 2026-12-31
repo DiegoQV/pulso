@@ -23,6 +23,7 @@ import {
   type Customer,
   type Order,
   active,
+  overdue,
   initials,
   day,
   date,
@@ -41,6 +42,7 @@ import {
   type Props,
 } from "@/components/ui";
 import { Register } from "./intake";
+import { PhotoScan } from "./scan";
 import { priority } from "./dashboard";
 export function matches(s: string, q: string) {
   return s
@@ -71,7 +73,7 @@ export function Orders({
       o.events.some((e) => e.state === "Recibido" && day(e.at) === day()),
     Activas: active,
     Prioritarias: priority,
-    Atrasadas: (o) => active(o) && o.due < day(),
+    Atrasadas: (o) => overdue(o),
   };
   const rows = data.orders
     .filter((o) => !guarantees || warranty(o))
@@ -114,6 +116,7 @@ export function Orders({
         >
           {guarantees ? "Garantías" : "Reparaciones"}
         </ModuleTitle>
+        <PhotoScan orders={data.orders} onRead={(id) => go(id)} />
         <div className="segment">
           <button
             aria-pressed={!kanban}
@@ -179,12 +182,12 @@ export function Orders({
                     <span className="between">
                       <small
                         className={
-                          o.delivery < day() && (guarantees || active(o))
+                          (guarantees ? o.delivery < day() : overdue(o))
                             ? "red"
                             : ""
                         }
                       >
-                        {date(o.delivery)}
+                        {date(o.delivery)} {!guarantees && o.dueTime}
                       </small>
                       <Priority value={o.priority} />
                     </span>
@@ -267,12 +270,12 @@ export function Orders({
                   </td>
                   <td
                     className={
-                      o.delivery < day() && (guarantees || active(o))
+                      (guarantees ? o.delivery < day() : overdue(o))
                         ? "red"
                         : ""
                     }
                   >
-                    {date(o.delivery)}
+                    {date(o.delivery)} {!guarantees && o.dueTime}
                   </td>
                 </tr>
               ))}
@@ -285,6 +288,7 @@ export function Orders({
 }
 export function Directory({
   data,
+  canReceive,
   go,
   save,
   filter,
@@ -376,9 +380,11 @@ export function Directory({
                     Editar cliente
                   </Button>
                 )}
-                <Button onClick={() => go("Nueva reparación", r.cid)}>
-                  Nueva reparación
-                </Button>
+                {canReceive && (
+                  <Button onClick={() => go("Nueva reparación", r.cid)}>
+                    Nueva reparación
+                  </Button>
+                )}
               </div>
               {orders.map((o) => (
                 <button className="listrow" key={o.id} onClick={() => go(o.id)}>
